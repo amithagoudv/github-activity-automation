@@ -1,0 +1,382 @@
+# ============================================================
+# GitHub Activity Automation System - Configuration
+# ============================================================
+# All meaningful parameters live here. No magic numbers in code.
+# See README.md for a full description of every key.
+
+# ------------------------------------------------------------------
+# Kill Switch
+# Set to true to immediately halt both agents without any API calls.
+# ------------------------------------------------------------------
+kill_switch: false
+
+# ------------------------------------------------------------------
+# Daily Commit Agent
+# ------------------------------------------------------------------
+daily_commit:
+  # Name of the tracking file to update in target repos
+  tracking_file_name: ".contributions"
+
+  # Commit count range (min and max, inclusive) — no magic numbers
+  commit_count_range:
+    min: 1
+    max: 3
+
+  # Pool of commit messages (one is chosen at random per commit)
+  commit_message_pool:
+    - "chore: update activity log [automated]"
+    - "chore: daily contribution tracker update"
+    - "chore: automated maintenance commit"
+    - "chore: keep the graph green"
+    - "chore: scheduled activity update"
+    - "chore: routine repository maintenance"
+    - "chore: daily contribution ping"
+    - "chore: automated repo activity"
+    - "chore: contribution tracker sync"
+    - "chore: periodic activity update"
+
+  # State persistence file (relative to project root)
+  state_file: "state/daily_commit_state.json"
+
+  # Scheduling — how often the agent should be triggered by cron/Task Scheduler
+  scheduling_intervals:
+    # Cron expression: every day at 09:00 local time
+    cron: "0 9 * * *"
+    # Human-readable description
+    description: "Daily at 09:00"
+
+# ------------------------------------------------------------------
+# Project Creator Agent
+# ------------------------------------------------------------------
+project_creator:
+  # Run a new project every N days (simple) or M days (complex)
+  project_creation_intervals:
+    simple: 7    # days between simple starter projects
+    complex: 30  # days between more complex projects (reserved for future use)
+
+  # Supported programming languages (must match keys under `languages`)
+  supported_languages:
+    - python
+    - javascript
+
+  # Language configurations
+  languages:
+    python:
+      extension: ".py"
+      starter_file: "main.py"
+      gitignore_template: "Python"
+    javascript:
+      extension: ".js"
+      starter_file: "index.js"
+      gitignore_template: "Node"
+
+  # Default language if none specified via CLI
+  default_language: "python"
+
+  # Visibility of created repositories: "public" or "private"
+  repo_visibility: "public"
+
+  # State persistence file (relative to project root)
+  state_file: "state/project_creator_state.json"
+
+  # Scheduling — how often the agent should be triggered
+  scheduling_intervals:
+    # Cron expression: every day at 09:05 local time (interval check is in code)
+    cron: "5 9 * * *"
+    description: "Daily at 09:05 (interval enforced in code)"
+
+  # External AI API for generating project descriptions (optional)
+  # Supported providers: "huggingface" | "none"
+  ai_provider: "huggingface"
+
+  # AI provider settings
+  ai_settings:
+    huggingface:
+      model: "mistralai/Mistral-7B-Instruct-v0.3"
+      max_new_tokens: 120
+      temperature: 0.85
+      timeout_seconds: 15
+
+  # HuggingFace model shorthand (used directly by ai_generator.py)
+  huggingface_model: "mistralai/Mistral-7B-Instruct-v0.3"
+
+  # Fallback project ideas (used when AI API is unavailable)
+  fallback_project_ideas:
+    python:
+      - name: "cli-todo-manager"
+        description: "A command-line task manager with persistent storage using SQLite."
+        starter_code: |
+          """CLI Todo Manager - A simple command-line task tracker."""
+          import sqlite3
+          import argparse
+
+
+          DB_FILE = "todos.db"
+
+
+          def init_db(conn):
+              conn.execute(
+                  "CREATE TABLE IF NOT EXISTS todos "
+                  "(id INTEGER PRIMARY KEY, task TEXT, done INTEGER DEFAULT 0)"
+              )
+              conn.commit()
+
+
+          def add_task(conn, task: str):
+              conn.execute("INSERT INTO todos (task) VALUES (?)", (task,))
+              conn.commit()
+              print(f"Added: {task}")
+
+
+          def list_tasks(conn):
+              rows = conn.execute("SELECT id, task, done FROM todos").fetchall()
+              for row in rows:
+                  status = "✓" if row[2] else "○"
+                  print(f"[{status}] {row[0]}. {row[1]}")
+
+
+          def main():
+              parser = argparse.ArgumentParser(description="CLI Todo Manager")
+              sub = parser.add_subparsers(dest="cmd")
+              add_p = sub.add_parser("add")
+              add_p.add_argument("task")
+              sub.add_parser("list")
+              args = parser.parse_args()
+
+              conn = sqlite3.connect(DB_FILE)
+              init_db(conn)
+              if args.cmd == "add":
+                  add_task(conn, args.task)
+              elif args.cmd == "list":
+                  list_tasks(conn)
+              else:
+                  parser.print_help()
+
+
+          if __name__ == "__main__":
+              main()
+
+      - name: "file-organizer-tool"
+        description: "Automatically organizes files in a directory by extension into subfolders."
+        starter_code: |
+          """File Organizer - Sort files into folders by extension."""
+          import os
+          import shutil
+          import argparse
+          from pathlib import Path
+
+          EXTENSION_MAP = {
+              "Images": [".jpg", ".jpeg", ".png", ".gif", ".bmp", ".svg", ".webp"],
+              "Documents": [".pdf", ".doc", ".docx", ".txt", ".md", ".xlsx", ".csv"],
+              "Videos": [".mp4", ".mov", ".avi", ".mkv"],
+              "Audio": [".mp3", ".wav", ".flac", ".aac"],
+              "Archives": [".zip", ".tar", ".gz", ".rar", ".7z"],
+              "Code": [".py", ".js", ".ts", ".html", ".css", ".json", ".yaml"],
+          }
+
+
+          def organize(directory: str, dry_run: bool = False):
+              path = Path(directory)
+              moved = 0
+              for file in path.iterdir():
+                  if not file.is_file():
+                      continue
+                  ext = file.suffix.lower()
+                  folder = next(
+                      (k for k, v in EXTENSION_MAP.items() if ext in v), "Other"
+                  )
+                  dest = path / folder
+                  if not dry_run:
+                      dest.mkdir(exist_ok=True)
+                      shutil.move(str(file), dest / file.name)
+                  print(f"{'[DRY RUN] ' if dry_run else ''}Move {file.name} → {folder}/")
+                  moved += 1
+              print(f"\nDone. {moved} file(s) {'would be ' if dry_run else ''}moved.")
+
+
+          if __name__ == "__main__":
+              parser = argparse.ArgumentParser(description="File Organizer")
+              parser.add_argument("directory", help="Target directory to organize")
+              parser.add_argument("--dry-run", action="store_true")
+              args = parser.parse_args()
+              organize(args.directory, args.dry_run)
+
+      - name: "url-shortener-service"
+        description: "A minimal URL shortener with a SQLite backend and CLI interface."
+        starter_code: |
+          """URL Shortener - Minimal link shortening service."""
+          import sqlite3
+          import hashlib
+          import argparse
+
+          DB_FILE = "urls.db"
+          BASE_URL = "http://short.ly/"
+
+
+          def init_db(conn):
+              conn.execute(
+                  "CREATE TABLE IF NOT EXISTS urls "
+                  "(code TEXT PRIMARY KEY, long_url TEXT)"
+              )
+              conn.commit()
+
+
+          def shorten(conn, url: str) -> str:
+              code = hashlib.md5(url.encode()).hexdigest()[:6]
+              conn.execute(
+                  "INSERT OR IGNORE INTO urls (code, long_url) VALUES (?, ?)",
+                  (code, url),
+              )
+              conn.commit()
+              return f"{BASE_URL}{code}"
+
+
+          def resolve(conn, code: str) -> str:
+              row = conn.execute(
+                  "SELECT long_url FROM urls WHERE code = ?", (code,)
+              ).fetchone()
+              return row[0] if row else "Not found"
+
+
+          if __name__ == "__main__":
+              parser = argparse.ArgumentParser(description="URL Shortener")
+              sub = parser.add_subparsers(dest="cmd")
+              s = sub.add_parser("shorten")
+              s.add_argument("url")
+              r = sub.add_parser("resolve")
+              r.add_argument("code")
+              args = parser.parse_args()
+
+              conn = sqlite3.connect(DB_FILE)
+              init_db(conn)
+              if args.cmd == "shorten":
+                  print(shorten(conn, args.url))
+              elif args.cmd == "resolve":
+                  print(resolve(conn, args.code))
+
+      - name: "weather-cli-app"
+        description: "Fetches and displays current weather for a city using the Open-Meteo API."
+        starter_code: |
+          """Weather CLI - Display current weather using Open-Meteo (no API key needed)."""
+          import argparse
+          import urllib.request
+          import json
+
+          GEO_URL = "https://geocoding-api.open-meteo.com/v1/search?name={}&count=1"
+          WEATHER_URL = (
+              "https://api.open-meteo.com/v1/forecast"
+              "?latitude={}&longitude={}&current_weather=true"
+          )
+
+          WMO_CODES = {
+              0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
+              45: "Fog", 61: "Rain", 71: "Snow", 80: "Showers", 95: "Thunderstorm",
+          }
+
+
+          def fetch_json(url: str) -> dict:
+              with urllib.request.urlopen(url) as resp:
+                  return json.loads(resp.read())
+
+
+          def get_weather(city: str):
+              geo = fetch_json(GEO_URL.format(city))
+              if not geo.get("results"):
+                  print(f"City '{city}' not found.")
+                  return
+              loc = geo["results"][0]
+              lat, lon, name = loc["latitude"], loc["longitude"], loc["name"]
+              data = fetch_json(WEATHER_URL.format(lat, lon))
+              cw = data["current_weather"]
+              code = cw["weathercode"]
+              desc = WMO_CODES.get(code, f"Code {code}")
+              print(f"\n📍 {name}")
+              print(f"🌡  Temperature : {cw['temperature']} °C")
+              print(f"💨 Wind Speed  : {cw['windspeed']} km/h")
+              print(f"🌤  Condition   : {desc}\n")
+
+
+          if __name__ == "__main__":
+              parser = argparse.ArgumentParser(description="Weather CLI")
+              parser.add_argument("city", help="City name")
+              get_weather(parser.parse_args().city)
+
+    javascript:
+      - name: "express-rest-api-starter"
+        description: "A minimal Express.js REST API boilerplate with CRUD endpoints."
+        starter_code: |
+          const express = require('express');
+          const app = express();
+          app.use(express.json());
+
+          const items = [];
+          let nextId = 1;
+
+          app.get('/items', (req, res) => res.json(items));
+          app.get('/items/:id', (req, res) => {
+            const item = items.find(i => i.id === +req.params.id);
+            item ? res.json(item) : res.status(404).json({ error: 'Not found' });
+          });
+          app.post('/items', (req, res) => {
+            const item = { id: nextId++, ...req.body };
+            items.push(item);
+            res.status(201).json(item);
+          });
+          app.put('/items/:id', (req, res) => {
+            const idx = items.findIndex(i => i.id === +req.params.id);
+            if (idx === -1) return res.status(404).json({ error: 'Not found' });
+            items[idx] = { id: items[idx].id, ...req.body };
+            res.json(items[idx]);
+          });
+          app.delete('/items/:id', (req, res) => {
+            const idx = items.findIndex(i => i.id === +req.params.id);
+            if (idx === -1) return res.status(404).json({ error: 'Not found' });
+            items.splice(idx, 1);
+            res.status(204).end();
+          });
+
+          const PORT = process.env.PORT || 3000;
+          app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+
+      - name: "node-cli-quiz-app"
+        description: "An interactive terminal quiz app built with Node.js readline."
+        starter_code: |
+          const readline = require('readline');
+
+          const questions = [
+            { q: 'What does HTML stand for?', a: 'hypertext markup language' },
+            { q: 'Which keyword declares a constant in JS?', a: 'const' },
+            { q: 'What HTTP method is used to create a resource?', a: 'post' },
+            { q: 'What does JSON stand for?', a: 'javascript object notation' },
+          ];
+
+          const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+
+          async function ask(question) {
+            return new Promise(resolve => rl.question(question, resolve));
+          }
+
+          async function runQuiz() {
+            console.log('\n🎯 Welcome to the CLI Quiz!\n');
+            let score = 0;
+            for (const [i, { q, a }] of questions.entries()) {
+              const ans = await ask(`Q${i + 1}: ${q}\n> `);
+              if (ans.trim().toLowerCase() === a) {
+                console.log('✅ Correct!\n');
+                score++;
+              } else {
+                console.log(`❌ Wrong. Answer: ${a}\n`);
+              }
+            }
+            console.log(`\nScore: ${score}/${questions.length}`);
+            rl.close();
+          }
+
+          runQuiz();
+
+# ------------------------------------------------------------------
+# Logging
+# ------------------------------------------------------------------
+logging:
+  log_file: "logs/automation.log"
+  log_level: "INFO"   # DEBUG | INFO | WARNING | ERROR
